@@ -200,6 +200,7 @@ export interface Level extends TileMap<Tile>, LevelParameters {
     highlightedCharacter?: GameObject;
     highlightedArea?: TileArea;
     areaHighlightMode: HighlightMode;
+    canZoom?: boolean;
 }
 
 export const createLevel = (params: LevelParameters): Level => ({
@@ -228,6 +229,7 @@ export const createLevel = (params: LevelParameters): Level => ({
     lastSpawnTime: 0,
     actionsUsed: {},
     areaHighlightMode: HighlightMode.Allow,
+    canZoom: params.xCount > 16 || params.yCount > 12,
 });
 
 export const clearLevelControls = (level: Level): void => {
@@ -717,7 +719,7 @@ export const levelHandleClick = (
         }
     }
 
-    if (includesPoint(zoomButton, position)) {
+    if (level.canZoom && includesPoint(zoomButton, position)) {
         const { camera } = level;
         camera.mode =
             camera.mode === CameraMode.ShowWholeLevel
@@ -906,11 +908,13 @@ export const drawLevel = (
         drawButton(button, count, fontSize, isSelected);
     }
 
-    zoomButton.x = 0;
-    zoomButton.y = 0;
-    zoomButton.width = buttonWidth;
-    zoomButton.height = buttonWidth;
-    drawButton(zoomButton, undefined, fontSize, false);
+    if (level.canZoom) {
+        zoomButton.x = 0;
+        zoomButton.y = 0;
+        zoomButton.width = buttonWidth;
+        zoomButton.height = buttonWidth;
+        drawButton(zoomButton, undefined, fontSize, false);
+    }
 
     const fadeElapsed = time.t - state.start;
     if (fadeElapsed < 1000) {
