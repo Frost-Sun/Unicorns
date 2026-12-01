@@ -1,22 +1,13 @@
 import { renderUnicorn } from "./animations/unicorn";
 import { GAME_TITLE } from "./constants";
-import { initializeAudio, playTune, SFX_CLICK } from "./audio/sfx";
+import { initializeAudio } from "./audio/sfx";
 import { renderGradient } from "./core/graphics/gradient";
 import type { TimeStep } from "./core/time/TimeStep";
-import { getGameState, WAIT_FOR_NEXT_STATE } from "./GameState";
+import { getGameState, STATE_INTERACTION_DELAY } from "./GameState";
 import { isLastLevel, setStateLoaded } from "./gamestates";
 import { canvas, cx, drawRainbowBackground } from "./graphics";
-import {
-    drawLevel,
-    levelHandleClick,
-    levelHandleMouseMove,
-    updateLevel,
-} from "./Level";
-import {
-    drawLevelSelection,
-    levelSelectionHandeMouseMove,
-    levelSelectionHandleClick,
-} from "./LevelSelection";
+import { drawLevel, updateLevel } from "./Level";
+import { drawLevelSelection } from "./LevelSelection";
 import { renderText, renderWaitForProgressInput, TextSize } from "./text";
 import { CHARACTER_SPEED } from "./GameObject";
 
@@ -151,7 +142,7 @@ const draw = (time: TimeStep): void => {
             );
             renderText(GAME_TITLE, TextSize.Huge);
 
-            if (WAIT_FOR_NEXT_STATE < time.t - state.start) {
+            if (STATE_INTERACTION_DELAY < time.t - state.start) {
                 renderWaitForProgressInput("start the game");
             }
 
@@ -195,7 +186,7 @@ const draw = (time: TimeStep): void => {
             } else if (state.type === "finished") {
                 renderText("MAP FINISHED!", TextSize.Large);
 
-                if (WAIT_FOR_NEXT_STATE < time.t - state.start) {
+                if (STATE_INTERACTION_DELAY < time.t - state.start) {
                     if (isLastLevel(state)) {
                         renderWaitForProgressInput("to continue", 15.5);
                         renderText("ESC to quit", TextSize.Tiny, 0.8, 17);
@@ -210,7 +201,7 @@ const draw = (time: TimeStep): void => {
             } else if (state.type === "lose") {
                 renderText("MAP FAILED!", TextSize.Large);
 
-                if (WAIT_FOR_NEXT_STATE < time.t - state.start) {
+                if (STATE_INTERACTION_DELAY < time.t - state.start) {
                     renderWaitForProgressInput("try again", 15.5);
                     renderText("ESC to quit", TextSize.Tiny, 0.8, 17);
                 }
@@ -268,7 +259,7 @@ const draw = (time: TimeStep): void => {
             renderText("YOU MASTERED", TextSize.Huge, 1, -5);
             renderText("ALL THE MAPS!", TextSize.Huge);
 
-            if (WAIT_FOR_NEXT_STATE < time.t - state.start) {
+            if (STATE_INTERACTION_DELAY < time.t - state.start) {
                 renderWaitForProgressInput("continue", 15.5);
             }
 
@@ -279,44 +270,9 @@ const draw = (time: TimeStep): void => {
     renderGradient(canvas, cx, 0.5);
 };
 
-const handleMouseMove = (event: MouseEvent): void => {
-    const state = getGameState();
-    switch (state.type) {
-        case "levels": {
-            levelSelectionHandeMouseMove(event);
-            break;
-        }
-        case "run": {
-            levelHandleMouseMove(state.level, event);
-            break;
-        }
-    }
-};
-
-const handleClick = (event: MouseEvent): void => {
-    const state = getGameState();
-    switch (state.type) {
-        case "levels": {
-            event.stopImmediatePropagation();
-            levelSelectionHandleClick(time, event);
-            playTune(SFX_CLICK);
-            break;
-        }
-        case "run": {
-            event.stopImmediatePropagation();
-            levelHandleClick(state.level, event, time);
-            playTune(SFX_CLICK);
-            break;
-        }
-    }
-};
-
 export const start = async (): Promise<void> => {
     // Not really needed in this game:
     // initializeKeyboard();
-
-    document.addEventListener("mousemove", handleMouseMove);
-    document.addEventListener("click", handleClick);
 
     window.requestAnimationFrame(gameLoop);
 
