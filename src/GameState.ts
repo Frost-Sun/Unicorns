@@ -24,7 +24,7 @@
 
 import type { Level } from "./Level";
 
-export const WAIT_FOR_NEXT_STATE = 1000;
+export const STATE_INTERACTION_DELAY = 1000;
 
 export type GameStateLoad = {
     type: "load";
@@ -83,18 +83,51 @@ export type GameState =
 export type CleanupFunction = () => void;
 
 let state: GameState = { type: "load" };
-let cleanup: CleanupFunction | undefined;
+let cleanupCurrentState: CleanupFunction | undefined;
 
 export const getGameState = (): GameState => state;
 
 export const setGameState = (
     newState: GameState,
-    newCleanup?: CleanupFunction,
+    cleanup?: CleanupFunction,
 ): void => {
-    if (cleanup) {
-        cleanup();
+    if (cleanupCurrentState) {
+        cleanupCurrentState();
     }
 
     state = newState;
-    cleanup = newCleanup;
+    cleanupCurrentState = cleanup;
 };
+
+export const cleanup2 =
+    (cleanup1: CleanupFunction, cleanup2: CleanupFunction): CleanupFunction =>
+    () => {
+        cleanup1();
+        cleanup2();
+    };
+
+export const cleanup3 =
+    (
+        cleanup1: CleanupFunction,
+        cleanup2: CleanupFunction,
+        cleanup3: CleanupFunction,
+    ): CleanupFunction =>
+    () => {
+        cleanup1();
+        cleanup2();
+        cleanup3();
+    };
+
+export const cleanup4 =
+    (
+        cleanup1: CleanupFunction,
+        cleanup2: CleanupFunction,
+        cleanup3: CleanupFunction,
+        cleanup4: CleanupFunction,
+    ): CleanupFunction =>
+    () => {
+        cleanup1();
+        cleanup2();
+        cleanup3();
+        cleanup4();
+    };

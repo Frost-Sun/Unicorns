@@ -62,19 +62,7 @@ export const initializeKeyboard = (): void => {
     });
 };
 
-// Helper to register an Escape key listener in a safe way. Returns a
-// function that removes the registered listener.
-export const addEscapeListener = (
-    listener: (event: KeyboardEvent) => void,
-): (() => void) => {
-    const wrapper = (event: KeyboardEvent): void => {
-        if (event.code === "Escape") listener(event);
-    };
-
-    window.addEventListener("keydown", wrapper);
-
-    return () => window.removeEventListener("keydown", wrapper);
-};
+export const getKeys = (): Keys => keys;
 
 // Generic helper to register a keydown listener for specific key codes or
 // key characters. `codes` can be an array like ["KeyE", "e"] or a
@@ -140,48 +128,47 @@ export const clearRemover = (remover: (() => void) | null): null => {
     return null;
 };
 
-export const waitForKey = (key: Key): Promise<void> => {
-    return new Promise((resolve) => {
-        const listener = (event: KeyboardEvent): void => {
-            playTune(SFX_CLICK);
-
-            if (event.code === key) {
-                window.removeEventListener("keydown", listener);
-                resolve();
-            }
-        };
-
-        window.addEventListener("keydown", listener);
-    });
+export const listenKey = (key: Key, handle: () => void): (() => void) => {
+    const listener = (event: KeyboardEvent): void => {
+        if (event.code === key) {
+            handle();
+        }
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
 };
 
-export const waitForInteraction = (soundToPlay?: string): Promise<void> => {
-    return new Promise((resolve) => {
-        const finish = () => {
+export const listenInteraction = (
+    handle: () => void,
+    delay: number = 0,
+    soundToPlay?: string,
+): (() => void) => {
+    const keyListener = (event: KeyboardEvent): void => {
+        if (event.code === "Space") {
             playTune(SFX_CLICK);
-
             if (soundToPlay) {
                 playTune(soundToPlay);
             }
-            window.removeEventListener("keydown", keyListener);
-            window.removeEventListener("click", mouseListener);
-            resolve();
-        };
+            handle();
+        }
+    };
 
-        const keyListener = (event: KeyboardEvent): void => {
-            if (event.code === "Space") {
-                finish();
-            }
-        };
+    const mouseListener = (event: MouseEvent): void => {
+        event.stopImmediatePropagation();
+        playTune(SFX_CLICK);
+        if (soundToPlay) {
+            playTune(soundToPlay);
+        }
+        handle();
+    };
 
-        const mouseListener = (event: MouseEvent): void => {
-            event.stopImmediatePropagation();
-            finish();
-        };
-
+    setTimeout(() => {
         window.addEventListener("keydown", keyListener);
         window.addEventListener("click", mouseListener);
-    });
-};
+    }, delay);
 
-export const getKeys = (): Keys => keys;
+    return () => {
+        window.removeEventListener("keydown", keyListener);
+        window.removeEventListener("click", mouseListener);
+    };
+};

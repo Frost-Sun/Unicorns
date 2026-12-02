@@ -22,16 +22,15 @@
  * SOFTWARE.
  */
 
-import {
-    waitForInteraction,
-    addEscapeListener,
-} from "./core/controls/keyboard";
+import { listenInteraction, listenKey } from "./core/controls/keyboard";
 import { playTune, SFX_INTRO, SFX_RUNNING } from "./audio/sfx";
 import type { TimeStep } from "./core/time/TimeStep";
 import {
+    cleanup3,
+    cleanup4,
     getGameState,
     setGameState,
-    WAIT_FOR_NEXT_STATE,
+    STATE_INTERACTION_DELAY,
     type GameStateLevelFinished,
     type GameStateLose,
     type GameStateRun,
@@ -39,123 +38,143 @@ import {
 import { createMap, maps } from "./maps";
 import { load, saveHighestLevel } from "./storage";
 import { setSpeedRatio } from "./GameObject";
-import { sleep } from "./core/time/sleep";
-import { clearLevelControls } from "./Level";
+import {
+    clearLevelControls,
+    levelHandleClick,
+    levelHandleMouseMove,
+    type Level,
+} from "./Level";
+import {
+    levelSelectionHandeMouseMove,
+    levelSelectionHandleClick,
+} from "./LevelSelection";
+import { listenMouseClick, listenMouseMove } from "./core/controls/mouse";
 
 export const setStateLoaded = (time: TimeStep): void => {
-    setGameState({
-        type: "loaded",
-        start: time.t,
-    });
-    waitForInteraction(SFX_INTRO).then(() => setStateIntro(time));
+    setGameState(
+        {
+            type: "loaded",
+            start: time.t,
+        },
+        listenInteraction(() => setStateIntro(time), 0, SFX_INTRO),
+    );
 };
 
 export const setStateIntro = (time: TimeStep): void => {
-    setGameState({
-        type: "intro",
-        start: time.t,
-    });
+    setGameState(
+        {
+            type: "intro",
+            start: time.t,
+        },
+        listenInteraction(
+            () => setStateLevelSelection(time),
+            STATE_INTERACTION_DELAY,
+        ),
+    );
     playTune(SFX_INTRO);
-    sleep(WAIT_FOR_NEXT_STATE)
-        .then(() => waitForInteraction())
-        .then(() => setStateLevelSelection(time));
 };
 
 export const setStateLevelSelection = (time: TimeStep): void => {
-    cleanupCurrentState();
     const persistentState = load();
-    setGameState({
-        type: "levels",
-        start: time.t,
-        highestLevel: persistentState.highestLevel,
-    });
+    setGameState(
+        {
+            type: "levels",
+            start: time.t,
+            highestLevel: persistentState.highestLevel,
+        },
+        cleanup3(
+            listenKey("Escape", () => setStateIntro(time)),
+            listenMouseMove(levelSelectionHandeMouseMove),
+            listenMouseClick((event) => levelSelectionHandleClick(time, event)),
+        ),
+    );
     playTune(SFX_INTRO);
-    cleanupCurrentState = addEscapeListener(() => {
-        setStateIntro(time);
-    });
 };
-
-let cleanupCurrentState = () => {};
 
 export const setStateRun = (
     time: TimeStep,
     mapIndex: number | undefined = undefined,
 ): void => {
-    cleanupCurrentState();
-    const currentState = getGameState();
     playTune(SFX_RUNNING);
     setSpeedRatio(1);
+
+    const currentState = getGameState();
+    let level: Level;
+
     if (mapIndex != null) {
-        setGameState({
-            type: "run",
-            start: time.t,
-            level: createMap(mapIndex),
-        });
+        level = createMap(mapIndex);
     } else if (currentState.type !== "finished") {
-        setGameState({
-            type: "run",
-            start: time.t,
-            level: createMap(0),
-        });
-    } else if (currentState.level.number + 1 < maps.length) {
-        setGameState({
-            type: "run",
-            start: time.t,
-            level: createMap(currentState.level.number + 1),
-        });
+        level = createMap(0);
     } else {
-        setStateWin(currentState, time);
+        level = createMap(currentState.level.number + 1);
     }
 
-    cleanupCurrentState = addEscapeListener(() => {
-        setStateLevelSelection(time);
-    });
+    setGameState(
+        {
+            type: "run",
+            start: time.t,
+            level,
+        },
+        cleanup4(
+            () => clearLevelControls(level),
+            listenKey("Escape", () => setStateLevelSelection(time)),
+            listenMouseMove((event) => levelHandleMouseMove(level, event)),
+            listenMouseClick((event) => levelHandleClick(level, event, time)),
+        ),
+    );
 };
 
 export const setStateLevelFinished = (
     currentState: GameStateRun,
     time: TimeStep,
 ): void => {
-    clearLevelControls(currentState.level);
-    setGameState({
+    const newState: GameStateLevelFinished = {
         type: "finished",
         start: time.t,
         level: currentState.level,
-    });
+    };
+    setGameState(
+        newState,
+        listenInteraction(() => {
+            if (isLastLevel(newState)) {
+                setStateWin(newState, time);
+            } else {
+                setStateRun(time);
+            }
+        }, STATE_INTERACTION_DELAY),
+    );
     saveHighestLevel(currentState.level.number + 1);
-    sleep(WAIT_FOR_NEXT_STATE)
-        .then(() => waitForInteraction())
-        .then(() => setStateRun(time));
 };
 
 export const setStateLose = (
     currentState: GameStateRun,
     time: TimeStep,
 ): void => {
-    clearLevelControls(currentState.level);
-    setGameState({
-        type: "lose",
-        start: time.t,
-        level: currentState.level,
-    });
-    sleep(WAIT_FOR_NEXT_STATE)
-        .then(() => waitForInteraction())
-        .then(() => setStateRun(time, currentState.level.number));
+    setGameState(
+        {
+            type: "lose",
+            start: time.t,
+            level: currentState.level,
+        },
+        listenInteraction(
+            () => setStateRun(time, currentState.level.number),
+            STATE_INTERACTION_DELAY,
+        ),
+    );
 };
 
 export const setStateWin = (
     currentState: GameStateLevelFinished,
     time: TimeStep,
 ): void => {
-    clearLevelControls(currentState.level);
-    setGameState({
-        type: "win",
-        start: time.t,
-        level: currentState.level,
-    });
-    sleep(WAIT_FOR_NEXT_STATE)
-        .then(() => waitForInteraction())
-        .then(() => setStateIntro(time));
+    setGameState(
+        {
+            type: "win",
+            start: time.t,
+            level: currentState.level,
+        },
+        listenInteraction(() => setStateIntro(time), STATE_INTERACTION_DELAY),
+    );
 };
 
 export const isLastLevel = (
